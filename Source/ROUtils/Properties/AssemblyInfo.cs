@@ -38,8 +38,8 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyFileVersion("@MAJOR@.@MINOR@.@PATCH@.@BUILD@")]
 [assembly: KSPAssembly("ROUtils", @MAJOR@, @MINOR@, @PATCH@)]
 #else
-[assembly: AssemblyFileVersion("1.2.0.0")]
-[assembly: KSPAssembly("ROUtils", 1, 2, 0)]
+[assembly: AssemblyFileVersion("1.2.1.0")]
+[assembly: KSPAssembly("ROUtils", 1, 2, 1)]
 #endif
 
 [assembly: KSPAssemblyDependency("KSPCommunityFixes", 1, 22, 1)]

@@ -14,7 +14,7 @@ namespace ROUtils
     /// auto-compute the keys tangents.
     /// </summary>
     [Serializable]
-    public class HermiteCurve : IEnumerable<HermiteCurve.Key>, IConfigNode
+    public class HermiteCurve : IEnumerable<HermiteCurve.Key>, IConfigNode, ISerializationCallbackReceiver
     {
         /// <summary>
         /// Define how the key tangents will be adjusted when <see cref="HermiteCurve.AutoAdjustTangents"/> is <see langword="true"/>
@@ -81,6 +81,7 @@ namespace ROUtils
         /// <summary>
         /// A key defining a point on the curve and its tangents.
         /// </summary>
+        [Serializable]
         public struct Key
         {
             /// <summary>
@@ -231,10 +232,12 @@ namespace ROUtils
             public void Dispose() { }
         }
 
-        private bool _autoTangents;
+        // Only the keys and the tangent setting are serialized by Unity.
+        // Everything else is rebuilt from them after deserialization.
+        [SerializeField] private bool _autoTangents;
+        [SerializeField] private Key[] _keys;
+        [SerializeField] private int _keyCount;
 
-        private Key[] _keys;
-        private int _keyCount;
         private int _version;
 
         private int _rangeCount;
@@ -264,7 +267,7 @@ namespace ROUtils
         public HermiteCurve(params Key[] keys)
         {
             // sort the keys and remove any duplicate time
-            _keyCount = SortKeysRemoveDuplicates(keys);
+            _keyCount = SortKeysRemoveDuplicates(keys, keys.Length);
             _keys = keys;
 
             // ensure tangent mode is defined
@@ -441,7 +444,7 @@ namespace ROUtils
                 _keyCount++;
             }
 
-            _keyCount = SortKeysRemoveDuplicates(_keys);
+            _keyCount = SortKeysRemoveDuplicates(_keys, _keyCount);
             CompileCurve();
         }
 
@@ -459,6 +462,14 @@ namespace ROUtils
                 else
                     node.AddValue("key", $"{key.time:G17} {key.value:G17} {key.inTangent:G17} {key.outTangent:G17}");
             }
+        }
+
+        void ISerializationCallbackReceiver.OnBeforeSerialize() { }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        {
+            _version++;
+            CompileCurve();
         }
 
         /// <summary>
@@ -835,11 +846,11 @@ namespace ROUtils
         /// Sort the key array by ascending time, and put any duplicate at the end of the array.
         /// </summary>
         /// <param name="keys">The key array to sort.</param>
+        /// <param name="length">The amount of keys in use. Array elements past that are ignored.</param>
         /// <returns>The amount of non-duplicate keys after sorting.</returns>
-        private static int SortKeysRemoveDuplicates(Key[] keys)
+        private static int SortKeysRemoveDuplicates(Key[] keys, int length)
         {
             int duplicates = 0;
-            int length = keys.Length;
             for (int i = 1; i < length; i++)
             {
                 Key key = keys[i];
@@ -867,7 +878,7 @@ namespace ROUtils
             }
 
             if (duplicates > 0)
-                Array.Copy(keys, duplicates - 1, keys, 0, keys.Length - duplicates);
+                Array.Copy(keys, duplicates - 1, keys, 0, length - duplicates);
 
             return length - duplicates;
         }
