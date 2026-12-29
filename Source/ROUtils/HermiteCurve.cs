@@ -843,7 +843,8 @@ namespace ROUtils
         }
 
         /// <summary>
-        /// Sort the key array by ascending time, and put any duplicate at the end of the array.
+        /// Sort the key array by ascending time and remove duplicates. When multiple keys have the same time, the first one is kept.
+        /// Array elements past the returned count are leftovers and must be ignored.
         /// </summary>
         /// <param name="keys">The key array to sort.</param>
         /// <param name="length">The amount of keys in use. Array elements past that are ignored.</param>
@@ -877,8 +878,9 @@ namespace ROUtils
                 keys[j] = key;
             }
 
+            // duplicates are now at the start of the array, shift the remaining keys over them
             if (duplicates > 0)
-                Array.Copy(keys, duplicates - 1, keys, 0, length - duplicates);
+                Array.Copy(keys, duplicates, keys, 0, length - duplicates);
 
             return length - duplicates;
         }
