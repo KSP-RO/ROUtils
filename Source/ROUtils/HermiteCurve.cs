@@ -568,6 +568,10 @@ namespace ROUtils
                 if (keyIndex < tempKeyCount)
                     Array.Copy(_keys, keyIndex + 1, _keys, keyIndex, tempKeyCount - keyIndex);
 
+                // the replaced key was the only one, there is nothing to sort against
+                if (tempKeyCount == 0)
+                    _keys[0] = newKey;
+
                 // now insert the new key
                 for (int i = tempKeyCount; i-- > 0;)
                 {
