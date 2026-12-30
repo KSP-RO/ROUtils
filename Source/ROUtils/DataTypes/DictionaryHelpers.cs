@@ -369,35 +369,38 @@ namespace ROUtils.DataTypes
 
                 // we start with a valid collection enumerator if dict
                 // was non-empty. So start there.
-                if (_collEnum.MoveNext())
+                while (!_collEnum.MoveNext())
                 {
-                    currentValue = _collEnum.Current;
-                    return true;
+                    // If we run off the edge of the collection, try to advance
+                    // to the next collection
+                    if (!_dictEnum.MoveNext())
+                    {
+                        currentValue = default(TValue);
+                        return false;
+                    }
+
+                    // We have a new collection, so dispose the old enumerator
+                    // and grab the new one. Then try again.
+                    _collEnum.Dispose();
+                    _collEnum = _dictEnum.Current.GetEnumerator();
                 }
 
-                // If we run off the edge of the collection, try to advance
-                // to the next collection
-                if (!_dictEnum.MoveNext())
-                {
-                    currentValue = default(TValue);
-                    return false;
-                }
-
-                // We have a new collection, so dispose the old enumerator
-                // and grab the new one. Then try again.
-                _collEnum.Dispose();
-                _collEnum = _dictEnum.Current.GetEnumerator();
-                return MoveNext();
+                currentValue = _collEnum.Current;
+                return true;
             }
 
             void System.Collections.IEnumerator.Reset()
             {
                 if (_isValid)
                     _collEnum.Dispose();
+                _dictEnum.Dispose();
+
                 _dictEnum = _dictValues.GetEnumerator();
-                _dictEnum.MoveNext();
+                _isValid = _dictEnum.MoveNext();
                 if (_isValid)
                     _collEnum = _dictEnum.Current.GetEnumerator();
+                else
+                    _collEnum = default;
 
                 currentValue = default(TValue);
             }
@@ -489,8 +492,10 @@ namespace ROUtils.DataTypes
             {
                 foreach (var coll in _dict.Values)
                 {
-                    ((System.Collections.ICollection)coll).CopyTo(array3, index);
-                    index += coll.Count;
+                    // Not every ICollection<T> implements the non-generic ICollection (HashSet does not),
+                    // so copy the items one by one.
+                    foreach (TValue item in coll)
+                        array3[index++] = item;
                 }
             }
             catch (ArrayTypeMismatchException)
