@@ -236,7 +236,10 @@ namespace ROUtils
             if (GetResourceUnitInfo(resID) is ResourceUnitInfo rui)
             {
                 if (rui.UseHuman || preventSI)
+                {
                     unit = rui.AmountUnit;
+                    amount *= rui.MultiplierToUnit;
+                }
                 else
                     return PrintSIAmount(amount, rui, sigFigs, longPrefix);
             }
