@@ -54,8 +54,8 @@ namespace ROUtils
             byte[] input = System.Text.Encoding.UTF8.GetBytes(text);
 
             using (var memOutput = new MemoryStream())
+            using (var zip = new Ionic.Zip.ZipFile())
             {
-                var zip = new Ionic.Zip.ZipFile();
                 zip.CompressionLevel = Ionic.Zlib.CompressionLevel.BestCompression;
                 zip.AddEntry("a", input);
                 zip.Save(memOutput);
