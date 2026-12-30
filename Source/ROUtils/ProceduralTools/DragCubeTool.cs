@@ -23,6 +23,8 @@ namespace ROUtils
         private bool _updateSymCounterparts;
         private Coroutine _multiCubeRoutine;
         private bool _ownsGameObject;   // Only used during part compilation on multi-cube parts
+        private GameObject _renderClone;
+        private string _claimedRenderKey;   // Entry in _inProgressMultiCubeRenderings that was added by this instance
 
         /// <summary>
         /// Globally enable of disable drag cube caching.
@@ -91,6 +93,16 @@ namespace ROUtils
 
             if (_multiCubeRoutine == null && Ready())
                 UpdateCubes();
+        }
+
+        /// <summary>
+        /// Unity stops the coroutines of a destroyed object without running their finally blocks.
+        /// So a render that was still in progress needs to be cleaned up here.
+        /// </summary>
+        private void OnDestroy()
+        {
+            ReleaseRenderKey();
+            DestroyRenderClone();
         }
 
         public bool Ready() => Ready(Part);
@@ -162,6 +174,34 @@ namespace ROUtils
                 Destroy(this);
         }
 
+        private bool TryClaimRenderKey(string shapeKey)
+        {
+            if (!_inProgressMultiCubeRenderings.Add(shapeKey))
+                return false;
+
+            _claimedRenderKey = shapeKey;
+            return true;
+        }
+
+        private void ReleaseRenderKey()
+        {
+            if (_claimedRenderKey == null)
+                return;
+
+            _inProgressMultiCubeRenderings.Remove(_claimedRenderKey);
+            _claimedRenderKey = null;
+        }
+
+        private void DestroyRenderClone()
+        {
+            if (_renderClone == null)
+                return;
+
+            _renderClone.SetActive(false);
+            Destroy(_renderClone);
+            _renderClone = null;
+        }
+
         /// <summary>
         /// If all cubes are cached then these can be assigned on the same frame.
         /// </summary>
@@ -222,12 +262,12 @@ namespace ROUtils
         {
             long startTicks = System.Diagnostics.Stopwatch.GetTimestamp();
             Part p = Instantiate(Part, Vector3.zero, Quaternion.identity);
-            GameObject gameObject = p.gameObject;
+            _renderClone = p.gameObject;
             bool hasVessel = p.GetComponent<Vessel>() != null;
             if (hasVessel)
                 p.vessel.mapObject = null;
 
-            DragCubeSystem.Instance.SetupPartForRender(p, gameObject);
+            DragCubeSystem.Instance.SetupPartForRender(p, _renderClone);
             IMultipleDragCube multiCube = p.FindModuleImplementing<IMultipleDragCube>();
 
             List<DragCube> newCubeList = new List<DragCube>();
@@ -238,8 +278,26 @@ namespace ROUtils
                 // AddCubeToCache skips the write when caching is off or parts are still being compiled.
                 // In those cases render our own copy instead of waiting forever.
                 bool canShareViaCache = UseCache && shapeKey != null && PartLoader.Instance.IsReady();
-                bool alreadyInProgress = canShareViaCache && !_inProgressMultiCubeRenderings.Add(shapeKey);
-                if (!alreadyInProgress || isValidation)
+                DragCube cachedCube = null;
+                if (canShareViaCache)
+                {
+                    // TODO: shouldn't instantiate a new part when waiting. Kinda painful to implement though.
+                    // The other render can end without leaving a cube in the cache. For example when its part gets
+                    // destroyed or when the cache is cleared. So keep trying to claim the key while waiting
+                    // and take over the rendering once that succeeds.
+                    while (!TryClaimRenderKey(shapeKey) && !isValidation)
+                    {
+                        SpamDebug($"[DragCubeTool] Rendering {cName} already in progress, waiting...");
+                        _elapsedTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startTicks;
+                        yield return null;
+                        startTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+
+                        if (_cacheDict.TryGetValue(shapeKey, out cachedCube))
+                            break;
+                    }
+                }
+
+                if (cachedCube == null)
                 {
                     try
                     {
@@ -262,32 +320,17 @@ namespace ROUtils
                     }
                     finally
                     {
-                        if (canShareViaCache)
-                            _inProgressMultiCubeRenderings.Remove(shapeKey);
+                        ReleaseRenderKey();
                     }
                 }
                 else
                 {
-                    // TODO: shouldn't instantiate a new part in this case. Kinda painful to implement though.
-                    _elapsedTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startTicks;
-
-                    DragCube dragCube;
-                    do
-                    {
-                        SpamDebug($"[DragCubeTool] Rendering {cName} already in progress, waiting...");
-                        yield return null;
-                    }
-                    while (!_cacheDict.TryGetValue(shapeKey, out dragCube));
-
-                    dragCube = CloneCube(dragCube);
-                    startTicks = System.Diagnostics.Stopwatch.GetTimestamp();
                     SpamDebug($"[DragCubeTool] Finished waiting for {cName}");
-                    newCubeList.Add(dragCube);
+                    newCubeList.Add(CloneCube(cachedCube));
                 }
             }
 
-            gameObject.SetActive(false);
-            Destroy(gameObject);
+            DestroyRenderClone();
             if (hasVessel)
                 FlightCamera.fetch.CycleCameraHighlighter();
 
