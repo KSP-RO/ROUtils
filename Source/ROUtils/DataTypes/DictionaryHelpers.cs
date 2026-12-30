@@ -60,11 +60,25 @@ namespace ROUtils.DataTypes
         public override void Load(ConfigNode node)
         {
             _dict.Clear();
+            if (node.nodes.Count < 2)
+            {
+                // A node without any subnodes is treated as an empty dictionary.
+                if (node.nodes.Count > 0)
+                    Debug.LogError("DictionaryPersistenceValueNode: expected a keys node and a values node! Skipping. Node=\n" + node.ToString());
+                return;
+            }
+
             ConfigNode keyNode = node.nodes[0];
             ConfigNode valueNode = node.nodes[1];
             int version = ReadVersion(node);
 
-            int c = valueNode.nodes.Count;
+            // Keys are stored either as subnodes or as values, depending on the key type.
+            int keyCount = Math.Max(keyNode.nodes.Count, keyNode.values.Count);
+            int valueCount = valueNode.nodes.Count;
+            if (keyCount != valueCount)
+                Debug.LogError($"DictionaryPersistenceValueNode: found {keyCount} keys but {valueCount} values! Loading only the complete pairs. Node=\n{node}");
+
+            int c = Math.Min(keyCount, valueCount);
             for (int i = 0; i < c; ++i)
             {
                 TKey key = GetKey(i, keyNode, version);
