@@ -42,12 +42,19 @@ namespace ROUtils
             List <Type> singletonTypes = KSPUtils.GetAllLoadedTypes<HostedSingleton>();
             foreach (var t in singletonTypes)
             {
-                HostedSingleton s = (HostedSingleton)Activator.CreateInstance(t, new System.Object[] { this });
-                _singletons.Add(s);
+                try
+                {
+                    HostedSingleton s = (HostedSingleton)Activator.CreateInstance(t, new System.Object[] { this });
+                    _singletons.Add(s);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"Exception creating {t.FullName}: {e}");
+                }
             }
             string logstr = $"Found and added {_singletons.Count} singletons:";
-            foreach (var s in singletonTypes)
-                logstr += "\n" + s.FullName;
+            foreach (var s in _singletons)
+                logstr += "\n" + s.GetType().FullName;
             Debug.Log(logstr);
 
             foreach (var s in _singletons)
