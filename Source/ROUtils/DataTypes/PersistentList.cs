@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using KSPCommunityFixes.Modding;
 
@@ -75,8 +76,16 @@ namespace ROUtils.DataTypes
     /// KCT Observable list - has callbacks for add/remove/update
     /// Derives from PersistentList
     /// </summary>
+    /// <remarks>
+    /// Changes made through this type or through a collection interface fire events.
+    /// Changes made through a List&lt;T&gt;, PersistentListBase&lt;T&gt; or PersistentList&lt;T&gt; reference do not,
+    /// because the List&lt;T&gt; methods are not virtual.
+    /// Sort and Reverse never fire events.
+    /// </remarks>
     /// <typeparam name="T"></typeparam>
-    public class PersistentObservableList<T> : PersistentList<T> where T : IConfigNode
+    // IList<T> and IList are listed again so that interface calls use the methods of this class
+    // instead of the List<T> ones.
+    public class PersistentObservableList<T> : PersistentList<T>, IList<T>, IList where T : IConfigNode
     {
         public event Action Updated = delegate { };
         public event Action<int, T> Added = delegate (int idx, T element) { };
@@ -192,9 +201,49 @@ namespace ROUtils.DataTypes
             }
         }
 
+        object IList.this[int index]
+        {
+            get { return base[index]; }
+            set { this[index] = (T)value; }
+        }
+
+        int IList.Add(object value)
+        {
+            Add((T)value);
+            return Count - 1;
+        }
+
+        void IList.Insert(int index, object value)
+        {
+            Insert(index, (T)value);
+        }
+
+        void IList.Remove(object value)
+        {
+            int idx = ((IList)this).IndexOf(value);
+            if (idx >= 0)
+                RemoveAt(idx);
+        }
+
+        /// <summary>
+        /// Replaces the contents with the items from the node.
+        /// Fires Removed for every old item, Added for every loaded item and then Updated once.
+        /// </summary>
+        /// <param name="node"></param>
         public override void Load(ConfigNode node)
         {
-            base.Load(node);
+            // Loading straight into this list would fire Updated for every single item.
+            var loaded = new PersistentList<T>();
+            loaded.Load(node);
+
+            T[] old = ToArray();
+            base.Clear();
+            for (int i = old.Length - 1; i >= 0; i--)
+            {
+                Removed(i, old[i]);
+            }
+
+            base.AddRange(loaded);
             for (int i = 0; i < Count; ++i)
             {
                 Added(i, base[i]);
