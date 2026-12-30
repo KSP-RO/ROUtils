@@ -4,8 +4,11 @@ namespace ROUtils
 {
     internal class DragCubeToolEvents : HostedSingleton
     {
+        public static new DragCubeToolEvents Instance { get; private set; }
+
         public DragCubeToolEvents(SingletonHost host) : base(host)
         {
+            Instance = this;
         }
 
         public override void Awake()

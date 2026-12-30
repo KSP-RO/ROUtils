@@ -76,7 +76,6 @@ namespace ROUtils
         internal static void ClearStaticState()
         {
             _inProgressMultiCubeRenderings.Clear();
-            _statsRoutineStarted = false;
             _cubesRenderedThisFrame = 0;
             _cacheHitsThisFrame = 0;
             _elapsedTicks = 0;
@@ -249,7 +248,7 @@ namespace ROUtils
                 _elapsedTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startTicks;
 
                 NotifyFARIfNeeded(Part);
-                EnsureStatsRoutineStarted(Part);
+                EnsureStatsRoutineStarted();
                 AllCubesAssigned?.Invoke(this, EventArgs.Empty);
 
                 Cleanup();
@@ -305,7 +304,7 @@ namespace ROUtils
                         multiCube.AssumeDragCubePosition(cName);
 
                         _elapsedTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startTicks;
-                        EnsureStatsRoutineStarted(Part);
+                        EnsureStatsRoutineStarted();
 
                         // Animations do not propagate to the meshes immediately so need to wait for the next frame before rendering
                         yield return null;
@@ -348,7 +347,7 @@ namespace ROUtils
             _elapsedTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startTicks;
 
             NotifyFARIfNeeded(Part);
-            EnsureStatsRoutineStarted(Part);
+            EnsureStatsRoutineStarted();
             AllCubesAssigned?.Invoke(this, EventArgs.Empty);
 
             if (!isValidation)
@@ -387,7 +386,7 @@ namespace ROUtils
             Profiler.EndSample();
 
             NotifyFARIfNeeded(p);
-            EnsureStatsRoutineStarted(p);
+            EnsureStatsRoutineStarted();
         }
 
         private static void AddCubeToCache(DragCube dragCube, string shapeKey)
@@ -406,10 +405,14 @@ namespace ROUtils
                 p.SendMessage("GeometryPartModuleRebuildMeshData");
         }
 
-        private static void EnsureStatsRoutineStarted(Part p)
+        /// <summary>
+        /// Runs on the SingletonHost since that never gets destroyed.
+        /// </summary>
+        private static void EnsureStatsRoutineStarted()
         {
-            if (!_statsRoutineStarted && PartLoader.Instance.IsReady())
-                p.StartCoroutine(StatsCoroutine());
+            MonoBehaviour host = DragCubeToolEvents.Instance?.Host;
+            if (!_statsRoutineStarted && host != null && PartLoader.Instance.IsReady())
+                host.StartCoroutine(StatsCoroutine());
         }
 
         private static IEnumerator StatsCoroutine()
