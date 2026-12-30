@@ -130,8 +130,6 @@ namespace ROUtils.DataTypes
         where TPersist : DictionaryPersistence<TKey, TCollection>
         where TCollection : ICollection<TValue>, IConfigNode, new()
     {
-        public PersistentDictionaryGeneric() { _persister = Activator.CreateInstance(_PersistType, new object[] { this }) as TPersist; }
-
         public void Add(TKey key, TValue value)
         {
             if (!TryGetValue(key, out var coll))
