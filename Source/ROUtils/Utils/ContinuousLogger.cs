@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using System;
 
-namespace RP0
+namespace ROUtils
 {
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
     public class ContinuousLogger : MonoBehaviour
