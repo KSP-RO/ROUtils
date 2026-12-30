@@ -249,9 +249,18 @@ namespace ROUtils.DataTypes
                     return false;
 
                 Version gameVersion = new Version(Versioning.version_major, Versioning.version_minor, Versioning.Revision);
+                ConfigNode newNode;
+                bool runSuccess;
+                string runInfo;
                 _IsUpgradingCraft = true;
-                ConfigNode newNode = KSPUpgradePipeline.Pipeline.Run(_node, SaveUpgradePipeline.LoadContext.Craft, gameVersion, out bool runSuccess, out string runInfo);
-                _IsUpgradingCraft = false;
+                try
+                {
+                    newNode = KSPUpgradePipeline.Pipeline.Run(_node, SaveUpgradePipeline.LoadContext.Craft, gameVersion, out runSuccess, out runInfo);
+                }
+                finally
+                {
+                    _IsUpgradingCraft = false;
+                }
                 
                 if (!runSuccess)
                 {
