@@ -9,13 +9,18 @@ namespace ROUtils
         protected MonoBehaviour _host = null;
         public MonoBehaviour Host => _host;
 
+        [Obsolete("Shared by all HostedSingleton subclasses, so it holds whichever was created last. Declare a static Instance in the subclass instead.")]
         protected static HostedSingleton _instance = null;
+
+        [Obsolete("Shared by all HostedSingleton subclasses, so it holds whichever was created last. Declare a static Instance in the subclass instead.")]
         public static HostedSingleton Instance => _instance;
 
         public HostedSingleton(SingletonHost host)
         {
             _host = host;
+#pragma warning disable CS0618 // Still set for mods that use the obsolete Instance
             _instance = this;
+#pragma warning restore CS0618
         }
         
         
