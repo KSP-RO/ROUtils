@@ -27,8 +27,6 @@ namespace ROUtils.DataTypes
     public abstract class DictionaryPersistenceValueNode<TKey, TValue> : DictionaryPersistence<TKey, TValue> where TValue: IConfigNode
     {
         protected static readonly string _ValueTypeName = typeof(TValue).Name;
-        protected static readonly int _ValueTypeHash = _ValueTypeName.GetHashCode();
-        protected static readonly int _DefaultValueNameHash = "VALUE".GetHashCode();
 
         public DictionaryPersistenceValueNode(IDictionary<TKey, TValue> dict) : base(dict) { }
 
@@ -39,14 +37,13 @@ namespace ROUtils.DataTypes
         {
             var n = valueNode.nodes[i];
             TValue value;
-            int hash = n.name.GetHashCode();
-            if (version == 1 || hash == _DefaultValueNameHash || hash == _ValueTypeHash)
+            if (version == 1 || n.name == "VALUE" || n.name == _ValueTypeName)
             {
                 value = Activator.CreateInstance<TValue>();
             }
             else
             {
-                value = (TValue)Activator.CreateInstance(GetTypeFromString(n.name, hash, _ValueType));
+                value = (TValue)Activator.CreateInstance(GetTypeFromString(n.name, _ValueType));
             }
             value.Load(n);
             return value;
@@ -93,8 +90,6 @@ namespace ROUtils.DataTypes
     public class DictionaryPersistenceBothObjects<TKey, TValue> : DictionaryPersistenceValueNode<TKey, TValue> where TKey : IConfigNode where TValue : IConfigNode
     {
         protected static readonly string _KeyTypeName = typeof(TKey).Name;
-        protected static readonly int _KeyTypeHash = _KeyTypeName.GetHashCode();
-        protected static readonly int _DefaultKeyNameHash = "KEY".GetHashCode();
 
         public DictionaryPersistenceBothObjects(IDictionary<TKey, TValue> dict) : base(dict) { }
 
@@ -102,14 +97,13 @@ namespace ROUtils.DataTypes
         {
             var n = keyNode.nodes[i];
             TKey key;
-            int hash = n.name.GetHashCode();
-            if (version == 1 || hash == _DefaultKeyNameHash || hash == _KeyTypeHash)
+            if (version == 1 || n.name == "KEY" || n.name == _KeyTypeName)
             {
                 key = Activator.CreateInstance<TKey>();
             }
             else
             {
-                key = (TKey)Activator.CreateInstance(GetTypeFromString(n.name, hash, _KeyType));
+                key = (TKey)Activator.CreateInstance(GetTypeFromString(n.name, _KeyType));
             }
             key.Load(n);
             return key;

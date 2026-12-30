@@ -7,7 +7,7 @@ namespace ROUtils.DataTypes
 {
     public abstract class PersistenceHelper
     {
-        protected static readonly Dictionary<int, Type> _TypeCache = new Dictionary<int, Type>();
+        protected static readonly Dictionary<string, Type> _TypeCache = new Dictionary<string, Type>();
 
         protected const int VERSION = 3;
 
@@ -26,20 +26,19 @@ namespace ROUtils.DataTypes
         }
 
         /// <summary>
-        /// Returns a type from a type name and its hash (fuly qualified name preferred).
+        /// Returns a type from a type name (fully qualified name preferred).
         /// If the type can't be found or the baseType isn't assignable from the found type,
         /// the base type is used. Successfully found types are cached.
         /// </summary>
         /// <param name="typeName"></param>
-        /// <param name="hash"></param>
         /// <param name="baseType"></param>
         /// <returns></returns>
-        public static Type GetTypeFromString(string typeName, int hash, Type baseType)
+        public static Type GetTypeFromString(string typeName, Type baseType)
         {
-            if (!_TypeCache.TryGetValue(hash, out var cachedType))
+            if (!_TypeCache.TryGetValue(typeName, out var cachedType))
             {
                 cachedType = HarmonyLib.AccessTools.TypeByName(typeName);
-                _TypeCache[hash] = cachedType;
+                _TypeCache[typeName] = cachedType;
             }
 
             if (cachedType != null && baseType.IsAssignableFrom(cachedType))
@@ -65,8 +64,6 @@ namespace ROUtils.DataTypes
     public class CollectionPersistenceNode<T> : CollectionPersistence<T> where T : IConfigNode
     {
         protected static readonly string _TypeName = typeof(T).Name;
-        protected static readonly int _TypeHash = _TypeName.GetHashCode();
-        protected static readonly int _DefaultNodeNameHash = "ITEM".GetHashCode();
 
         public CollectionPersistenceNode(ICollection<T> coll) : base(coll) { }
 
@@ -78,14 +75,13 @@ namespace ROUtils.DataTypes
             foreach (ConfigNode n in node.nodes)
             {
                 T item;
-                int hash = n.name.GetHashCode();
-                if (version == 1 || hash == _DefaultNodeNameHash || hash == _TypeHash)
+                if (version == 1 || n.name == "ITEM" || n.name == _TypeName)
                 {
                     item = Activator.CreateInstance<T>();
                 }
                 else
                 {
-                    item = (T)Activator.CreateInstance(GetTypeFromString(n.name, hash, _Type));
+                    item = (T)Activator.CreateInstance(GetTypeFromString(n.name, _Type));
                 }
                 item.Load(n);
                 _coll.Add(item);
@@ -122,10 +118,6 @@ namespace ROUtils.DataTypes
         }
 
         private static readonly ParseableType _ParseType = GetParseableType();
-
-        protected static readonly string _TypeName = typeof(T).Name;
-        protected static readonly int _TypeHash = _TypeName.GetHashCode();
-        protected static readonly int _DefaultNodeNameHash = "ITEM".GetHashCode();
 
         public CollectionPersistenceParseable(ICollection<T> coll) : base(coll) { }
 
