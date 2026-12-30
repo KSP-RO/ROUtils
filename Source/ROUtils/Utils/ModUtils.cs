@@ -90,6 +90,15 @@ namespace ROUtils
 
         public static void ToggleTFFailures(bool isEnabled)
         {
+            // The IsTestFlightInstalled getter also initializes the reflection fields used below
+            if (!IsTestFlightInstalled) return;
+
+            if (_piTFInstance == null || _piTFSettingsEnabled == null)
+            {
+                UnityEngine.Debug.LogError("[ROUtils] Failed to toggle TestFlight failures: TestFlightManagerScenario members not found");
+                return;
+            }
+
             object tfInstance = _piTFInstance.GetValue(null);
             _piTFSettingsEnabled.SetValue(tfInstance, isEnabled);
         }
