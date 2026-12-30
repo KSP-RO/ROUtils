@@ -250,14 +250,51 @@ namespace ROUtils.DataTypes
         protected static readonly DataType _KeyDataType = FieldData.ValueDataType(_KeyType);
         protected static readonly DataType _ValueDataType = FieldData.ValueDataType(_ValueType);
 
+        private const string _EscapedNodeName = "EscapedKeys";
+        private static readonly char[] _UnsafeNameChars = { '=', '{', '}', '\n', '\r' };
+
         public DictionaryPersistenceValueTypes(IDictionary<TKey, TValue> dict) : base(dict) { }
 
         public override void Load(ConfigNode node)
         {
             _dict.Clear();
+            LoadValues(node, false);
+
+            ConfigNode escapedNode = node.GetNode(_EscapedNodeName);
+            if (escapedNode != null)
+                LoadValues(escapedNode, true);
+        }
+
+        /// <summary>
+        /// Each entry is saved as a "key = value" line. Entries whose key can't be used
+        /// as a value name are saved to a subnode instead, with the key percent-encoded.
+        /// </summary>
+        /// <param name="node"></param>
+        public override void Save(ConfigNode node)
+        {
+            ConfigNode escapedNode = null;
+            foreach (var kvp in _dict)
+            {
+                string key = FieldData.WriteValue(kvp.Key, _KeyDataType);
+                string value = FieldData.WriteValue(kvp.Value, _ValueDataType);
+                if (NeedsEscaping(key))
+                {
+                    escapedNode ??= node.AddNode(_EscapedNodeName);
+                    escapedNode.AddValue(Uri.EscapeDataString(key), value);
+                }
+                else
+                {
+                    node.AddValue(key, value);
+                }
+            }
+        }
+
+        private void LoadValues(ConfigNode node, bool escaped)
+        {
             foreach (ConfigNode.Value v in node.values)
             {
-                TKey key = (TKey)FieldData.ReadValue(v.name, _KeyDataType, _KeyType);
+                string keyString = escaped ? Uri.UnescapeDataString(v.name) : v.name;
+                TKey key = (TKey)FieldData.ReadValue(keyString, _KeyDataType, _KeyType);
                 TValue value = (TValue)FieldData.ReadValue(v.value, _ValueDataType, _ValueType);
                 if (_dict.ContainsKey(key))
                 {
@@ -268,14 +305,21 @@ namespace ROUtils.DataTypes
             }
         }
 
-        public override void Save(ConfigNode node)
+        /// <summary>
+        /// Checks if the key would be changed or would break the file when written as a value name.
+        /// The parser trims whitespace around names and treats // as the start of a comment.
+        /// </summary>
+        /// <param name="key"></param>
+        /// <returns></returns>
+        private static bool NeedsEscaping(string key)
         {
-            foreach (var kvp in _dict)
-            {
-                string key = FieldData.WriteValue(kvp.Key, _KeyDataType);
-                string value = FieldData.WriteValue(kvp.Value, _ValueDataType);
-                node.AddValue(key, value);
-            }
+            if (string.IsNullOrEmpty(key))
+                return false;
+
+            return key.IndexOfAny(_UnsafeNameChars) >= 0
+                || key.Contains("//")
+                || char.IsWhiteSpace(key[0])
+                || char.IsWhiteSpace(key[key.Length - 1]);
         }
     }
 
