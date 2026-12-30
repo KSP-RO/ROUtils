@@ -32,15 +32,15 @@ namespace ROUtils.DataTypes
 
         public DictionaryPersistenceValueNode(IDictionary<TKey, TValue> dict) : base(dict) { }
 
-        protected abstract TKey GetKey(int i, ConfigNode keyNode);
+        protected abstract TKey GetKey(int i, ConfigNode keyNode, int version);
         protected abstract void AddKey(TKey key, ConfigNode keyNode);
 
-        protected virtual TValue GetValue(int i, ConfigNode valueNode)
+        protected virtual TValue GetValue(int i, ConfigNode valueNode, int version)
         {
             var n = valueNode.nodes[i];
             TValue value;
             int hash = n.name.GetHashCode();
-            if (_version == 1 || hash == _DefaultValueNameHash || hash == _ValueTypeHash)
+            if (version == 1 || hash == _DefaultValueNameHash || hash == _ValueTypeHash)
             {
                 value = Activator.CreateInstance<TValue>();
             }
@@ -65,22 +65,20 @@ namespace ROUtils.DataTypes
             _dict.Clear();
             ConfigNode keyNode = node.nodes[0];
             ConfigNode valueNode = node.nodes[1];
-            _version = 1;
-            node.TryGetValue("version", ref _version);
+            int version = ReadVersion(node);
 
             int c = valueNode.nodes.Count;
             for (int i = 0; i < c; ++i)
             {
-                TKey key = GetKey(i, keyNode);
-                TValue value = GetValue(i, valueNode);
+                TKey key = GetKey(i, keyNode, version);
+                TValue value = GetValue(i, valueNode, version);
                 _dict.Add(key, value);
             }
-            _version = VERSION;
         }
 
         public override void Save(ConfigNode node)
         {
-            node.AddValue("version", _version);
+            node.AddValue("version", VERSION);
             ConfigNode keyNode = node.AddNode("Keys");
             ConfigNode valueNode = node.AddNode("Values");
 
@@ -100,12 +98,12 @@ namespace ROUtils.DataTypes
 
         public DictionaryPersistenceBothObjects(IDictionary<TKey, TValue> dict) : base(dict) { }
 
-        protected override TKey GetKey(int i, ConfigNode keyNode)
+        protected override TKey GetKey(int i, ConfigNode keyNode, int version)
         {
             var n = keyNode.nodes[i];
             TKey key;
             int hash = n.name.GetHashCode();
-            if (_version == 1 || hash == _DefaultKeyNameHash || hash == _KeyTypeHash)
+            if (version == 1 || hash == _DefaultKeyNameHash || hash == _KeyTypeHash)
             {
                 key = Activator.CreateInstance<TKey>();
             }
@@ -137,7 +135,7 @@ namespace ROUtils.DataTypes
                 _keyName = keyName;
         }
 
-        protected override TKey GetKey(int i, ConfigNode keyNode)
+        protected override TKey GetKey(int i, ConfigNode keyNode, int version)
         {
             return (TKey)FieldData.ReadValue(keyNode.nodes[i].GetValue(_keyName), _KeyDataType, _KeyType);
         }
@@ -152,26 +150,24 @@ namespace ROUtils.DataTypes
         public override void Load(ConfigNode node)
         {
             _dict.Clear();
-            _version = 1;
-            node.TryGetValue("version", ref _version);
+            int version = ReadVersion(node);
             for (int i = 0; i < node.nodes.Count; ++i)
             {
-                TKey key = GetKey(i, node);
+                TKey key = GetKey(i, node, version);
                 //if (string.IsNullOrEmpty(key))
                 //{
                 //    Debug.LogError("PersistentDictionaryNodeKeyed: null or empty key in node! Skipping. Node=\n" + node.nodes[i].ToString());
                 //    continue;
                 //}
 
-                TValue value = GetValue(i, node);
+                TValue value = GetValue(i, node, version);
                 _dict.Add(key, value);
             }
-            _version = VERSION;
         }
 
         public override void Save(ConfigNode node)
         {
-            node.AddValue("version", _version);
+            node.AddValue("version", VERSION);
             foreach (var kvp in _dict)
             {
                 AddValue(kvp.Value, node);
@@ -201,8 +197,7 @@ namespace ROUtils.DataTypes
             }
 
             _dict.Clear();
-            _version = 1;
-            node.TryGetValue("version", ref _version);
+            int version = ReadVersion(node);
             for (int i = 0; i < node.nodes.Count; ++i)
             {
                 string key = node.nodes[i].GetValue(_keyName);
@@ -212,10 +207,9 @@ namespace ROUtils.DataTypes
                     continue;
                 }
 
-                TValue value = GetValue(i, node);
+                TValue value = GetValue(i, node, version);
                 _dict.Add(key.GetHashCode(), value);
             }
-            _version = VERSION;
             return;
         }
 
@@ -232,7 +226,7 @@ namespace ROUtils.DataTypes
 
         public DictionaryPersistenceValueTypeKey(IDictionary<TKey, TValue> dict) : base(dict) { }
 
-        protected override TKey GetKey(int i, ConfigNode keyNode)
+        protected override TKey GetKey(int i, ConfigNode keyNode, int version)
         {
             return (TKey)FieldData.ReadValue(keyNode.values[i].value, _KeyDataType, _KeyType);
         }

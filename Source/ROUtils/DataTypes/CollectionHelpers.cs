@@ -10,7 +10,20 @@ namespace ROUtils.DataTypes
         protected static readonly Dictionary<int, Type> _TypeCache = new Dictionary<int, Type>();
 
         protected const int VERSION = 3;
-        protected int _version; // will be set on load
+
+        /// <summary>
+        /// Reads the format version of saved data. Nodes without a version value are version 1.
+        /// </summary>
+        /// <param name="node"></param>
+        /// <returns></returns>
+        protected static int ReadVersion(ConfigNode node)
+        {
+            int version = 1;
+            node.TryGetValue("version", ref version);
+
+            // Older releases wrote 0 by mistake when saving version 3 data.
+            return version == 0 ? 3 : version;
+        }
 
         /// <summary>
         /// Returns a type from a type name and its hash (fuly qualified name preferred).
@@ -60,8 +73,7 @@ namespace ROUtils.DataTypes
         public override void Load(ConfigNode node)
         {
             _coll.Clear();
-            int version = 1;
-            node.TryGetValue("version", ref version);
+            int version = ReadVersion(node);
 
             foreach (ConfigNode n in node.nodes)
             {
@@ -78,12 +90,11 @@ namespace ROUtils.DataTypes
                 item.Load(n);
                 _coll.Add(item);
             }
-            version = VERSION;
         }
 
         public override void Save(ConfigNode node)
         {
-            node.AddValue("version", _version);
+            node.AddValue("version", VERSION);
             foreach (var item in _coll)
             {
                 var type = item.GetType();
