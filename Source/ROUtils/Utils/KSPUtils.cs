@@ -78,7 +78,8 @@ namespace ROUtils
         }
 
         /// <summary>
-        /// Tests to see if two ConfigNodes have the same information. Currently requires same ordering of values and subnodes
+        /// Tests to see if two ConfigNodes have the same information. Currently requires same ordering of values and subnodes.
+        /// Subnode names must match, but the names of the two passed nodes themselves are not compared.
         /// </summary>
         /// <param name="node1"></param>
         /// <param name="node2"></param>
@@ -100,8 +101,12 @@ namespace ROUtils
             }
 
             for (int i = node1.nodes.Count; i-- > 0;)
-                if (!ConfigNodesAreEquivalent(node1.nodes[i], node2.nodes[i]))
+            {
+                var n1 = node1.nodes[i];
+                var n2 = node2.nodes[i];
+                if (n1.name != n2.name || !ConfigNodesAreEquivalent(n1, n2))
                     return false;
+            }
 
             return true;
         }
