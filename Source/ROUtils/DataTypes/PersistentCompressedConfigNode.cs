@@ -164,14 +164,15 @@ namespace ROUtils.DataTypes
 
         public void Copy(PersistentCompressedConfigNode src)
         {
-            if (src._node != null)
-                _node = src._node.CreateCopy();
-            if (src._bytes != null)
-                _bytes = src._bytes;
+            _node = src._node?.CreateCopy();
+            _bytes = src._bytes;
         }
 
         public virtual void Load(ConfigNode node)
         {
+            _node = null;
+            _bytes = null;
+
             if (node.values.Count == 0 && node.nodes.Count == 0)
                 return;
 
