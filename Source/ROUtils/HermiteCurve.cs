@@ -957,9 +957,12 @@ namespace ROUtils
         /// Find the slope of the tangent (the derivative) to the curve at the given time.
         /// </summary>
         /// <param name="time">The time to evaluate, must be within the min and max time defined by the curve.</param>
-        /// <returns>The slope of the tangent (the derivative) at the given time</returns>
+        /// <returns>The slope of the tangent (the derivative) at the given time, or 0 if the curve has no keys.</returns>
         public unsafe double FindTangent(double time)
         {
+            if (_keyCount == 0)
+                return 0.0;
+
             if (time <= _firstTime)
                 return _keys[0].outTangent;
             if (time >= _lastTime)
@@ -1204,8 +1207,8 @@ namespace ROUtils
                     key0.inTangent = tangent;
                     key0.outTangent = tangent;
                 }
-                _keys[0] = key0;
             }
+            _keys[0] = key0;
 
             // Generic handling of the middle keys
             int lastKeyIdx = _keyCount - 1;
@@ -1348,8 +1351,8 @@ namespace ROUtils
                     keyL.inTangent = tangent;
                     keyL.outTangent = tangent;
                 }
-                _keys[lastKeyIdx] = keyL;
             }
+            _keys[lastKeyIdx] = keyL;
         }
 
         /// <summary>
