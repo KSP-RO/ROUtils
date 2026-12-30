@@ -145,9 +145,9 @@ namespace ROUtils
         /// <item>12.ToStringExt("S3") -> "12.0"</item>
         /// <item>120.ToStringExt("S3") -> "120"</item>
         /// <item>1254.ToStringExt("S3") -> "1250"  (4 digit numbers do not use k as a special case)</item>
-        /// <item>12540.ToStringExt("S3") -> "1.25k"  (using SI prefixes)</item>
-        /// <item>12540.ToStringExt("S4") -> "1.254k"  (more significant figures)</item>
-        /// <item>(1.254).ToStringExt("S4+3") -> "1.254k"  (+3 means the 'natural prefix' is k)</item>
+        /// <item>12540.ToStringExt("S3") -> "12.5k"  (using SI prefixes)</item>
+        /// <item>12540.ToStringExt("S4") -> "12.54k"  (more significant figures)</item>
+        /// <item>(12.54).ToStringExt("S4+3") -> "12.54k"  (+3 means the 'natural prefix' is k)</item>
         /// <item>(1.254).ToStringExt("S4-3") -> "1.254m"  (-3 means the 'natural prefix' is m)</item>
         /// </list>
         /// </summary>
@@ -285,6 +285,14 @@ namespace ROUtils
                 return value;
 
             int exponent = (int)Math.Floor(Math.Log10(Math.Abs(value))) - sigFigs + 1;
+            return RoundToPowerOf10(value, exponent);
+        }
+
+        /// <summary>
+        /// Round a number to the nearest multiple of 10^exponent.
+        /// </summary>
+        private static double RoundToPowerOf10(double value, int exponent)
+        {
             if (exponent < 0)
             {
                 // Negative powers of 10 are not exact in binary, so scale by the positive power instead
@@ -304,7 +312,7 @@ namespace ROUtils
         public static SIPrefix GetSIPrefix(this double value, int exponent = 0)
         {
             // ReSharper disable once CompareOfFloatsByEqualityOperator
-            if (value == 0)
+            if (value == 0 || double.IsNaN(value) || double.IsInfinity(value))
                 return SIPrefix.None;
 
             int exp = (int)Math.Floor(Math.Log10(Math.Abs(value))) + exponent;
@@ -355,7 +363,7 @@ namespace ROUtils
         /// Round a value with respect the the given SI prefix.
         /// 
         /// eg:
-        /// SIPrefix.Mega.Round(34.456e6f, digits:1) -> 34.6e6f
+        /// SIPrefix.Mega.Round(34.456e6f, digits:1) -> 34.5e6f
         /// 
         /// </summary>
         /// <param name="pfx">The SI prefix</param>
@@ -365,15 +373,14 @@ namespace ROUtils
         /// <returns></returns>
         public static float Round(this SIPrefix pfx, float value, int digits = 3, int exponent = 0)
         {
-            float div = Mathf.Pow(10, (int)pfx - digits + exponent);
-            return Mathf.Round(value / div) * div;
+            return (float)pfx.Round((double)value, digits, exponent);
         }
 
         /// <summary>
         /// Round a value with respect the the given SI prefix.
         /// 
         /// eg:
-        /// SIPrefix.Mega.Round(34.456e6, digits:1) -> 34.6e6
+        /// SIPrefix.Mega.Round(34.456e6, digits:1) -> 34.5e6
         /// 
         /// </summary>
         /// <param name="pfx">The SI prefix</param>
@@ -383,20 +390,30 @@ namespace ROUtils
         /// <returns></returns>
         public static double Round(this SIPrefix pfx, double value, int digits = 3, int exponent = 0)
         {
-            double div = Math.Pow(10, (int)pfx - digits + exponent);
-            return Math.Round(value / div) * div;
+            return RoundToPowerOf10(value, (int)pfx - digits - exponent);
         }
 
         /// <summary>
         /// Get a formatter function. This is useful when you have a range of values you'd like formatted the same way.
         /// </summary>
+        /// <param name="pfx">The SI prefix</param>
+        /// <param name="value">Value that decides the number of decimal places</param>
+        /// <param name="sigFigs">Number of significant figures. Anything below 1 is treated as 1.</param>
+        /// <param name="exponent">Natural exponent of value, eg: use 3 if value is km rather than m</param>
         public static Func<double, string> GetFormatter(this SIPrefix pfx, double value, int sigFigs = 3, int exponent = 0)
         {
-            int exp = (int)(Math.Floor(Math.Log10(Math.Abs(value)))) - (int)pfx + exponent;
+            sigFigs = Math.Max(sigFigs, 1);
+
+            // Log10 has no usable result for zero, NaN and infinity
+            int exp = 0;
+            if (value != 0 && !double.IsNaN(value) && !double.IsInfinity(value))
+            {
+                // Round first, so that 9.999 is treated as 10.0 and doesn't get an extra digit
+                double rounded = value.RoundSigFigs(sigFigs);
+                exp = (int)Math.Floor(Math.Log10(Math.Abs(rounded))) - (int)pfx + exponent;
+            }
             double div = Math.Pow(10, (int)pfx - exponent);
 
-            if (exp < 0)
-                return v => (v / div).ToString("F" + (sigFigs - 1));
             if (exp >= sigFigs) {
                 double mult = Math.Pow(10, exp - sigFigs + 1);
                 return v => (Math.Round(v / div / mult) * mult).ToString("F0");
