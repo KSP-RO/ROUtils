@@ -81,7 +81,7 @@ namespace ROUtils
                         rateUnit = prefixString + rateUnit;
                         amountUnit = prefixString + amountUnit;
 
-                        multiplierToUnit /= Math.Pow(10d, exp);
+                        multiplierToUnit /= KSPUtil.prefixMults[index];
                     }
                     useHuman = true;
                 }
