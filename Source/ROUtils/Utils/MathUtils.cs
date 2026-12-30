@@ -141,7 +141,7 @@ namespace ROUtils
         ///
         /// Examples:
         /// <list type="bullet">
-        /// <item>12.ToStringExt("S") -> "12"</item>
+        /// <item>12.ToStringExt("S") -> "12"  (up to 3 significant figures, trailing zeros dropped)</item>
         /// <item>12.ToStringExt("S3") -> "12.0"</item>
         /// <item>120.ToStringExt("S3") -> "120"</item>
         /// <item>1254.ToStringExt("S3") -> "1250"  (4 digit numbers do not use k as a special case)</item>
@@ -154,8 +154,11 @@ namespace ROUtils
         public static string ToStringExt(this double value, string format)
         {
             if (format[0] == 'S' || format[0] == 's') {
-                if (format.Length == 1)
-                    return ToStringSI(value, 0);
+                if (format.Length == 1) {
+                    SIPrefix prefix = value.GetSIPrefix();
+                    double scaled = value.RoundSigFigs() / Math.Pow(10, (int)prefix);
+                    return scaled.ToString("0.###") + prefix.PrefixString();
+                }
                 int pmi = format.IndexOf('+');
                 int sigFigs;
                 if (pmi < 0) {
@@ -266,10 +269,7 @@ namespace ROUtils
         /// <returns></returns>
         public static float RoundSigFigs(this float d, int sigFigs = 3)
         {
-
-            int exponent = (int)Math.Floor(Math.Log10(Math.Abs(d))) - sigFigs;
-            float div = Mathf.Pow(10, exponent);
-            return Mathf.Round(d / div) * div;
+            return (float)RoundSigFigs((double)d, sigFigs);
         }
 
         /// <summary>
@@ -280,8 +280,19 @@ namespace ROUtils
         /// <returns></returns>
         public static double RoundSigFigs(this double value, int sigFigs = 3)
         {
-            int exponent = (int)Math.Floor(Math.Log10(Math.Abs(value))) - sigFigs;
-            double div = Mathf.Pow(10, exponent);
+            // Log10 has no usable result for these
+            if (value == 0 || double.IsNaN(value) || double.IsInfinity(value))
+                return value;
+
+            int exponent = (int)Math.Floor(Math.Log10(Math.Abs(value))) - sigFigs + 1;
+            if (exponent < 0)
+            {
+                // Negative powers of 10 are not exact in binary, so scale by the positive power instead
+                double mult = Math.Pow(10, -exponent);
+                return Math.Round(value * mult) / mult;
+            }
+
+            double div = Math.Pow(10, exponent);
             return Math.Round(value / div) * div;
         }
 
